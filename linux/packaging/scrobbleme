@@ -1,0 +1,10 @@
+#!/usr/bin/python3 -s
+# Лаунчер, який RPM кладе в /usr/bin/scrobbleme. Код застосунку лежить у /usr/share/scrobbleme
+# (це програма, а не бібліотека для імпорту, тож у site-packages їй не місце).
+import sys
+
+sys.path.insert(0, "/usr/share/scrobbleme")
+
+from scrobbleme.entry import main  # noqa: E402
+
+sys.exit(main(sys.argv))

@@ -5,3 +5,9 @@ publish/
 .vs/
 *.user
 TestResults/
+
+# Збірка RPM (linux/packaging/build-rpm.sh) і кеш Python.
+linux/dist/
+linux/build/
+__pycache__/
+*.pyc

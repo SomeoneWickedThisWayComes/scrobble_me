@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=ScrobbleMe
+GenericName=last.fm Scrobbler
+GenericName[uk]=Скроблер last.fm
+Comment=Scrobble Apple Music from Sidra to last.fm
+Comment[uk]=Скроблінг Apple Music із Sidra в last.fm
+Exec=scrobbleme
+Icon=scrobbleme
+Terminal=false
+Categories=AudioVideo;Audio;Music;
+Keywords=lastfm;scrobble;apple music;sidra;
+StartupNotify=false
+SingleMainWindow=true
