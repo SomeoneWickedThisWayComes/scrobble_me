@@ -2,11 +2,12 @@
 
 # ♪ ScrobbleMe
 
-**Scrobble Apple Music for Windows to [last.fm](https://www.last.fm).**
+**Scrobble Apple Music to [last.fm](https://www.last.fm) — on Windows and on Fedora Linux (via [Sidra](#-linux-fedora--sidra)).**
 Sits quietly in the system tray and logs everything you listen to.
 
 [![build](https://github.com/SomeoneWickedThisWayComes/scrobble_me/actions/workflows/build.yml/badge.svg)](https://github.com/SomeoneWickedThisWayComes/scrobble_me/actions/workflows/build.yml)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white)
+![Fedora](https://img.shields.io/badge/Fedora-RPM-51A2DA?logo=fedora&logoColor=white)
 ![.NET 8](https://img.shields.io/badge/.NET-8-512BD4?logo=dotnet&logoColor=white)
 ![last.fm](https://img.shields.io/badge/last.fm-scrobbler-D51007?logo=lastdotfm&logoColor=white)
 
@@ -124,6 +125,52 @@ Everything is stored in `%APPDATA%\ScrobbleMe\`:
 | `queue.json` | Scrobbles waiting to be sent. |
 | `log.txt` | Log: what played, what was scrobbled, errors. |
 
+## 🐧 Linux (Fedora) + Sidra
+
+On Linux there is no Apple Music app, so ScrobbleMe listens to **Sidra**,
+a third-party Apple Music client. The Linux version is a separate, native app (Python + Qt) living in
+[`linux/`](linux/); it does not need .NET. It looks and behaves like the Windows one: Now Playing window,
+tray icon, the same scrobbling rules and offline queue ([why](docs/decisions.md#d-7-версія-для-linux-fedora-окремий-код-на-python--qt-джерело--sidra-через-mpris)).
+
+**Install** — build the RPM and install it with dnf (it pulls `python3-pyside6` and `python3-dbus` from the Fedora repos):
+
+```bash
+sudo dnf install rpm-build desktop-file-utils   # once
+./linux/packaging/build-rpm.sh
+sudo dnf install ./linux/dist/scrobbleme-*.noarch.rpm
+```
+
+Then start **ScrobbleMe** from the app menu (or run `scrobbleme`). The first-run last.fm setup is the
+[same as on Windows](#-first-run-signing-in-to-lastfm). Remove with `sudo dnf remove scrobbleme`.
+
+**Autostart** (Settings → *Autostart*): off, at login, or **when Sidra starts**. In the last mode a
+tiny background process (`scrobbleme --wait-for-player`, no Qt) starts at login, waits for Sidra to
+appear on D-Bus and then launches ScrobbleMe minimized to the tray. If you quit ScrobbleMe from the tray,
+it comes back only the next time Sidra is started.
+
+**How it works:** Sidra publishes what's playing over MPRIS on D-Bus (`org.mpris.MediaPlayer2.sidra`),
+the same thing the KDE/GNOME media widget shows. ScrobbleMe polls it once a second.
+
+| | Windows | Linux |
+|---|---|---|
+| Player | Apple Music (Microsoft Store) | Sidra |
+| Secrets | DPAPI | KWallet / GNOME Keyring (Secret Service); a `chmod 600` file if neither exists |
+| Settings | `%APPDATA%\ScrobbleMe\settings.json` | `~/.config/scrobbleme/settings.json` |
+| Queue and log | `%APPDATA%\ScrobbleMe\` | `~/.local/share/scrobbleme/` (`queue.json`, `log.txt`) |
+| Autostart | Registry `Run` key | `~/.config/autostart/scrobbleme.desktop` — at login, or when Sidra starts |
+
+> [!NOTE]
+> **Tray on GNOME:** GNOME has no tray out of the box. Install the *AppIndicator and KStatusNotifierItem
+> Support* extension, or ScrobbleMe will keep its window open and quit when it is closed. KDE Plasma works as is.
+
+<details>
+<summary><b>"Sidra is not running" while music is playing</b></summary>
+
+Check that Sidra shows up on D-Bus: `busctl --user list | grep mpris`. If it registers under a different
+name, put the part after `org.mpris.MediaPlayer2.` into `"player"` in `~/.config/scrobbleme/settings.json`
+and restart ScrobbleMe. The log is at `~/.local/share/scrobbleme/log.txt`.
+</details>
+
 ## 🛠️ For developers
 
 ```
@@ -138,6 +185,12 @@ src/ScrobbleMe/
 ├── UI/                       WPF windows and the tray icon
 └── App.xaml.cs               wires everything together, polls the player once a second
 tests/ScrobbleMe.Tests/       tests for Core
+linux/                        Linux version (Python + PySide6), independent of the C# code
+├── scrobbleme/core/          port of Core: tracker, last.fm client, queue (no Qt, no D-Bus)
+├── scrobbleme/services/      MPRIS watcher, Secret Service, settings, autostart, log
+├── scrobbleme/ui/            Qt windows and tray icon
+├── tests/                    the same tests as the C# ones
+└── packaging/                RPM spec, build-rpm.sh, .desktop, icon
 docs/decisions.md             decision log: what was chosen and why (Ukrainian)
 .github/workflows/build.yml   CI: tests + exe on every push, release on v* tags
 ```
@@ -153,6 +206,14 @@ dotnet publish src/ScrobbleMe/ScrobbleMe.csproj -c Release -r win-x64 --self-con
 ```
 
 It builds on Linux/macOS too (`EnableWindowsTargeting`), but runs on Windows only.
+
+**Linux:** tests need only Python 3; run the app from source with PySide6 and dbus-python installed:
+
+```bash
+cd linux
+python3 -m unittest discover -s tests
+python3 -m scrobbleme
+```
 
 **Releasing:** push a tag like `v0.1.0` and CI will create a release with the exe.
 

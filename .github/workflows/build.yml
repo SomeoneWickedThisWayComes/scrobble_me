@@ -1,4 +1,4 @@
-# Збірка ScrobbleMe: тести + готовий ScrobbleMe.exe як артефакт.
+# Збірка ScrobbleMe: тести + готовий ScrobbleMe.exe як артефакт; окремо — тести Linux-версії.
 # Запускається на кожен push і pull request; на тег v* ще й створює реліз з exe.
 # Як завантажити результат — README.md, розділ «Встановлення».
 name: build
@@ -46,3 +46,16 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: publish/ScrobbleMe.exe
+
+  # Linux-версія (linux/, Python): тести логіки. Їм потрібна лише стандартна бібліотека Python.
+  # RPM у CI не збираємо — він збирається на Fedora скриптом linux/packaging/build-rpm.sh (D-7).
+  linux-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Тести Linux-версії
+        working-directory: linux
+        run: python -m unittest discover -s tests -v
